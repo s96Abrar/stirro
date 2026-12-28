@@ -19,6 +19,7 @@ assert tmux, 'Install tmux with brew install tmux'
 root = pathlib.Path(tempfile.mkdtemp(prefix="stirro tmux 'quoted' "))
 session = 'stirro-check-' + str(uuid.uuid4())
 sibling = 'stirro-check-' + str(uuid.uuid4())
+exiting = 'stirro-check-' + str(uuid.uuid4())
 # Only sessions of the old app may run in screen.
 legacy = 'grove-check-' + str(uuid.uuid4())
 older = 'grove-check-' + str(uuid.uuid4())
@@ -130,6 +131,23 @@ try:
     os.kill(sibling_pid, 0)
     assert tmux_run('detach-client', '-s', '=' + sibling).returncode == 0
     disconnect()
+    # An error of the shell reaches the attached app (tmux's own client always exits with 0); a normal exit stays 0.
+    env['STIRRO_PANE_ID'] = exiting
+    for code in (3, 0):
+        attach(exiting); pump(1)
+        os.write(master, f'exit {code}\n'.encode()); pump(1)
+        assert process.wait(timeout=5) == code, f'exit {code} arrived as {process.returncode}'
+        os.close(master); master = process = None
+        assert tmux_run('has-session', '-t', '=' + exiting).returncode != 0, 'The session outlived its shell'
+    # Ending a terminal stops its background jobs too, also while another program is in front.
+    attach(exiting); pump(1)
+    send("sleep 300 & printf '%s' $! > background-pid")
+    background = int(wait_file('background-pid').read_text())
+    send('sleep 301')
+    subprocess.run([str(probe), 'end', exiting], check=True, env=env)
+    disconnect()
+    state = subprocess.run(['ps', '-o', 'stat=', '-p', str(background)], capture_output=True, text=True).stdout.strip()
+    assert not state or state.startswith('Z'), 'A background job outlived its terminal'
     # A legacy screen shell reattaches with its original PID; no tmux replacement.
     subprocess.run(['/usr/bin/screen', '-U', '-dmS', legacy, '/bin/zsh', '-f'], env=env, cwd=root, check=True)
     attach(legacy); pump(1)
@@ -158,10 +176,10 @@ try:
         subprocess.run([str(probe), 'end', sibling], check=True, env=env); time.sleep(.3)
     print(json.dumps(dict(result='pass', backend='tmux', tmux_version=subprocess.check_output([tmux, '-V'], text=True).strip(),
                           shell_pid=pid, no_screen_environment=True, ctrl_b_passes=True, same_pid_on_reattach=True,
-                          sibling_survives_cleanup=True, separate_pane_context=True, legacy_screen_preserved=True,
+                          sibling_survives_cleanup=True, separate_pane_context=True, exit_code_arrives=True, background_jobs_end=True, legacy_screen_preserved=True,
                           fixture=str(root)), indent=2))
 finally:
-    for name in [session, sibling, legacy, older]:
+    for name in [session, sibling, exiting, legacy, older]:
         subprocess.run([str(probe), 'end', name], env=env, capture_output=True)
     if process is not None:
         try: process.wait(timeout=5)

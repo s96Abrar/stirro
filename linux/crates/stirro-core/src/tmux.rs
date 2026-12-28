@@ -89,6 +89,13 @@ pub fn environment(source: &BTreeMap<String, String>) -> BTreeMap<String, String
     result
 }
 
+/// Runs the shell of a pane. tmux does not pass a shell's exit code on, and its client always exits with 0,
+/// so this makes the client that shows the session exit with the code, if it is an error. 129 is a hang-up:
+/// the terminal was closed. Another pane in the session keeps the client.
+const PANE_SCRIPT: &str = r##"trap : INT QUIT; tmux=$1 session=$2; shift 2; "$@"; code=$?; case $code in 0|129) ;; *) "$tmux" if-shell -F "#{==:#{session_windows}#{window_panes},11}" "detach-client -s $session -E 'exit $code'" >/dev/null 2>&1;; esac; exit $code"##;
+/// The name `PANE_SCRIPT` runs under; `end` knows it by this.
+const PANE_SCRIPT_NAME: &str = "stirro-pane";
+
 /// The `/bin/sh -c` command that attaches to the pane's session, creating it
 /// only when it does not exist yet (has-session, else new-session). The configuration is read again
 /// before attaching: the server may have been started by an older Stirro.
@@ -104,7 +111,8 @@ pub fn wrapper(name: &str, path: &str, launch: &[String], tmux: Option<&str>, co
         .flat_map(|prefix| legacy::PANE_VARIABLES.iter().map(move |name| format!("{prefix}_{name}")))
         .map(|key| format!(" -e {}=\"${{{key}-}}\"", quote(&key)))
         .collect();
-    let command = launch.iter().map(|part| quote(part)).collect::<Vec<_>>().join(" ");
+    let runner = ["/bin/sh", "-c", PANE_SCRIPT, PANE_SCRIPT_NAME, tmux, &format!("={name}")].map(quote);
+    let command = runner.into_iter().chain(launch.iter().map(|part| quote(part))).collect::<Vec<_>>().join(" ");
     format!(
         "if ! {client} has-session -t {target} 2>/dev/null; then {client} new-session -d -s {session} -c {}{context} -e COLORTERM=truecolor {} || exit $?; fi; {client} source-file {} 2>/dev/null; exec {client} attach-session -d -t {target}",
         quote(path),
@@ -198,14 +206,31 @@ pub fn runs_program(foreground: &str, shell: &str) -> bool {
     !foreground.is_empty() && foreground != shell && foreground != "tmux"
 }
 
+/// Tells the shells under `PANE_SCRIPT` that their terminal closes, so that they stop their background jobs.
+/// The kernel tells only the first process of a terminal, which is not the shell there.
+fn hang_up(name: &str, tmux: &str) -> Result<(), String> {
+    let format = format!("#{{m:*{PANE_SCRIPT_NAME}*,#{{pane_start_command}}}} #{{pane_pid}}");
+    let (_, panes) = run(tmux, &["-L", server(name), "list-panes", "-s", "-t", &format!("={name}"), "-F", &format])?;
+    for pid in panes.lines().filter_map(|line| line.strip_prefix("1 ")) {
+        let children = std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children")).unwrap_or_default();
+        for child in children.split_whitespace().filter_map(|child| child.parse::<i32>().ok()).filter(|child| *child > 1) {
+            // SAFETY: kill only sends a signal; the process is a child of the pane's script.
+            unsafe { libc::kill(child, libc::SIGHUP) };
+        }
+    }
+    Ok(())
+}
+
 /// Ends a pane's tmux session (PersistentTerminal.end). A missing session is
 /// fine; a server or protocol failure is an error.
 pub fn end(name: &str, tmux: &str) -> Result<(), String> {
     let target = format!("={name}");
     let (status, _) = run(tmux, &["-L", server(name), "has-session", "-t", &target])?;
     if status == 0 {
+        hang_up(name, tmux)?;
         let (stopped, output) = run(tmux, &["-L", server(name), "kill-session", "-t", &target])?;
-        return if stopped == 0 { Ok(()) } else { Err(output) };
+        // The hang-up may have ended the session already.
+        return if stopped == 0 || run(tmux, &["-L", server(name), "has-session", "-t", &target])?.0 != 0 { Ok(()) } else { Err(output) };
     }
     if socket_path_of(server(name)).exists() {
         let (listing, output) = run(tmux, &["-L", server(name), "list-sessions", "-F", "#{session_name}"])?;

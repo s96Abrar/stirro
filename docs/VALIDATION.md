@@ -2,6 +2,18 @@
 
 Local host: Apple Silicon, macOS 27, Swift 6.4 / Xcode 27.1. This records bounded observations, not a claim that every supported system or Supacode feature has been verified.
 
+## v0.6.0 — 2026-12-26
+
+| Check | Result |
+|---|---|
+| `release.yml` for tag `v0.6.0` on `65f1009` | All seven jobs passed: macOS quality checks, Linux on x86_64 and arm64, shared Swift checks, the macOS release and both Linux packages |
+| Published files | 11 assets. `sha256sum -c` passed for the macOS ZIP and all four Linux files |
+| Manifests | macOS: `tagged-adhoc`, `notarized: false`. Linux: `tagged`, `signed: false`. All name commit `65f1009` |
+| macOS ZIP | Version 0.6.0, build 7, bundle identifier `local.stirro.workspace`, x86_64 and arm64 slices |
+| `apt-get install` of the published `stirro_0.6.0_amd64.deb` over the published `grove_0.5.0_amd64.deb` (Ubuntu 24.04 container) | Grove was removed and Stirro installed |
+
+**Not run here:** opening the published apps, the manual smoke tests, and the upgrade from Grove by hand on a Mac.
+
 ## Linux Phase 2 and 3 — 2026-12-03
 
 Host: Ubuntu 24.04.5 LTS (container, x86_64), GTK 4.14.5, VTE 0.76.0, tmux 3.4, Xvfb, Weston (headless backend), xdotool, Rust 1.97.0, git 2.43.0, Python 3.13, dpkg-deb, desktop-file-utils and appstream. No macOS, and no Swift: `download.swift.org` is blocked by this environment's network policy. Only the commands below were run; their results are as printed.

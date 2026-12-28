@@ -50,6 +50,12 @@ enum PersistentTerminal {
         return result
     }
     private static func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+    /// Runs the shell of a pane. tmux does not pass a shell's exit code on, and its client always exits with 0,
+    /// so this makes the client that shows the session exit with the code, if it is an error. 129 is a hang-up:
+    /// the terminal was closed. Another pane in the session keeps the client.
+    static let paneScript = "trap : INT QUIT; tmux=$1 session=$2; shift 2; \"$@\"; code=$?; case $code in 0|129) ;; *) \"$tmux\" if-shell -F \"#{==:#{session_windows}#{window_panes},11}\" \"detach-client -s $session -E 'exit $code'\" >/dev/null 2>&1;; esac; exit $code"
+    /// The name `paneScript` runs under; `end` knows it by this.
+    static let paneScriptName = "stirro-pane"
     static func wrapper(name: String, path: String, launch: [String]) -> String {
         let session = quote(name), target = quote("=" + name)
         // Retain live legacy shells. Never replace or replay a user's running work. Only Grove used screen.
@@ -61,7 +67,7 @@ enum PersistentTerminal {
         let variables: [String] = paneVariables.map { "STIRRO_" + $0 } + paneVariables.map { "GROVE_" + $0 }
         let context: String = variables
             .map { " -e " + quote($0) + "=\"${" + $0 + "-}\"" }.joined()
-        let command = launch.map(quote).joined(separator: " ")
+        let command = (["/bin/sh", "-c", paneScript, paneScriptName, tmux, "=" + name] + launch).map(quote).joined(separator: " ")
         return legacy + "if ! " + client + " has-session -t " + target + " 2>/dev/null; then " + client + " new-session -d -s " + session + " -c " + quote(path) + context + " -e COLORTERM=truecolor " + quote(command) + " || exit $?; fi; "
             // The server may have been started by an older Stirro: read the configuration again.
             + client + " source-file " + quote(configuration) + " 2>/dev/null; exec " + client + " attach-session -d -t " + target
@@ -93,6 +99,14 @@ enum PersistentTerminal {
     }
     /// The socket file outlives the server, which exits with its last session: no server, so no sessions.
     static func saysNoServer(_ output: String) -> Bool { output.hasPrefix("no server running on ") }
+    /// Tells the shells under `paneScript` that their terminal closes, so that they stop their background jobs.
+    /// The system tells only the first process of a terminal, which is not the shell there.
+    private static func hangUp(name: String, tmux: String) throws {
+        let panes = try run(tmux, ["-L", server(of: name), "list-panes", "-s", "-t", "=" + name, "-F", "#{m:*\(paneScriptName)*,#{pane_start_command}} #{pane_pid}"])
+        for line in panes.output.split(separator: "\n") where line.hasPrefix("1 ") {
+            _ = try run("/usr/bin/pkill", ["-HUP", "-P", String(line.dropFirst(2))])
+        }
+    }
     static func end(name: String) throws {
         let server = server(of: name)
         if server == oldServer, try run("/usr/bin/screen", ["-list", name]).output.contains("." + name) {
@@ -102,8 +116,10 @@ enum PersistentTerminal {
         if let tmux {
             let existing = try run(tmux, ["-L", server, "has-session", "-t", "=" + name])
             if existing.status == 0 {
+                try hangUp(name: name, tmux: tmux)
                 let stopped = try run(tmux, ["-L", server, "kill-session", "-t", "=" + name])
-                guard stopped.status == 0 else { throw WorkspaceStateError(message: stopped.output) }
+                // The hang-up may have ended the session already.
+                guard try stopped.status == 0 || run(tmux, ["-L", server, "has-session", "-t", "=" + name]).status != 0 else { throw WorkspaceStateError(message: stopped.output) }
             } else if FileManager.default.fileExists(atPath: "/tmp/tmux-\(getuid())/" + server) {
                 // A missing target is normal; server/protocol failures must not masquerade as absence.
                 let listing = try run(tmux, ["-L", server, "list-sessions", "-F", "#{session_name}"])
