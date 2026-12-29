@@ -17,7 +17,7 @@ Last updated: 2026-12-28.
 
 ## Next release: v0.6.1
 
-Fixes only, so a patch version. So far: the wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs, and a persistent terminal that ends with an error is shown as failed.
+Fixes only, so a patch version. So far: the wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs; a persistent terminal that ends with an error is shown as failed; and the likely cause of a rare macOS crash right after launch is fixed.
 
 To prepare it, set `0.6.1` and build `8` in `release.json`, `0.6.1` in `linux/Cargo.toml` and its lock, add the AppStream release and date the changelog section. Then follow steps 3–7 of v0.3.0 below, with `v0.6.1`. The tag has to be pushed from a maintainer's own checkout; do not create the release on the website first, because `release.yml` creates it.
 
@@ -25,7 +25,7 @@ Before the tag, try by hand on a Mac what CI cannot see: the upgrade from Grove 
 
 Tags and releases are immutable. A mistake is fixed with a new patch release, never by moving a tag.
 
-Open observation: on 2026-12-25 the macOS app stopped with a trap (status -5) about a second after one launch in CI, on `afddd8a`. The report was not kept, so the cause is unknown. 558 more launches of the same app code on four runners did not repeat it. The launch checks now print the crash report; read it if a check fails with status -5.
+Open observation: the macOS app stopped with a trap (status -5) right after a launch in CI three times, once on 2026-12-25 on `afddd8a` and twice on 2026-12-29 in #52. The third report names the place: `PersistentTerminal.oldPanes` was entered again on the main thread before it had finished. It waited with `waitUntilExit`, which handles window events. #52 changes that wait. The crash was not reproduced on demand, so the evidence is indirect: the old wait made SwiftUI report a cycle in 148 of 490 launches, the new one in none of 782, and neither crashed. The launch checks print the app's error output and the crash report; read them if a check fails with status -5 again.
 
 ## v0.6.0 (tagged and published 2026-12-26, the first named Stirro)
 

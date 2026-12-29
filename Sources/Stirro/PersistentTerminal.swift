@@ -130,7 +130,7 @@ enum PersistentTerminal {
         }
     }
     /// Runs on the main thread too, while SwiftUI builds a terminal. `waitUntilExit` would handle window events
-    /// there while it waits: SwiftUI then built the same terminal again, inside `oldPanes`, and the app crashed.
+    /// there while it waits, so SwiftUI could build a terminal again inside `oldPanes`, which stops the app.
     static func run(_ executable: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
         let process = Process(), pipe = Pipe(), exited = DispatchSemaphore(value: 0)
         process.executableURL = URL(fileURLWithPath: executable); process.arguments = arguments
