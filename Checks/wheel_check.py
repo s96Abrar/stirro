@@ -19,6 +19,7 @@ assert tmux, 'Install tmux with brew install tmux'
 root = pathlib.Path(tempfile.mkdtemp(prefix='stirro-wheel-')).resolve()
 env = {k: v for k, v in os.environ.items() if k not in ['STY', 'TMUX', 'TMUX_PANE', 'TMUX_TMPDIR']}
 env['STIRRO_VERIFY_PATH'] = str(root)
+errors = root / 'stderr.log'
 process = session = None
 
 
@@ -37,7 +38,7 @@ def position():
 def wait_for(predicate, message):
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
-        assert process.poll() is None, f'Stirro exited: {process.returncode}\n{crash_report(process.pid)}'
+        assert process.poll() is None, f'Stirro exited: {process.returncode}\n{crash_report(process.pid, errors)}'
         if predicate(): return
         time.sleep(.1)
     raise AssertionError(f'{message} (in mode {pane("pane_in_mode")}, at {position()} of {pane("history_size")}, mouse option {tmux_run("show-options", "-gv", "mouse")})')
@@ -56,7 +57,7 @@ def wheel(unit, delta, count):
 
 
 try:
-    process = subprocess.Popen([str(app)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([str(app)], env=env, stdout=subprocess.DEVNULL, stderr=open(errors, 'w'))
     wait_for((root / 'shell-pid').exists, 'No terminal')
     wait_for((root / 'stirro-runtime.json').exists, 'No window')
     state = json.loads((root / 'stirro-test-state.json').read_text())

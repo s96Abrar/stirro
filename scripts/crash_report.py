@@ -3,7 +3,7 @@ import json
 import pathlib
 import time
 
-REPORTS = pathlib.Path.home() / 'Library' / 'Logs' / 'DiagnosticReports'
+REPORTS = [pathlib.Path(p) / 'Library' / 'Logs' / 'DiagnosticReports' for p in (pathlib.Path.home(), '/')]
 
 
 def summarize(text):
@@ -22,11 +22,18 @@ def summarize(text):
     return '\n'.join(lines)
 
 
-def crash_report(pid, timeout=20):
-    """The summary for the process `pid`; macOS writes the report a few seconds after the crash."""
+def crash_report(pid, errors=None, timeout=60):
+    """What the process `pid` wrote to the file `errors`, and its report's summary. macOS writes the report
+    seconds after the crash, later on a busy machine."""
+    said = pathlib.Path(errors).read_text(errors='replace').strip()[-2000:] if errors else ''
+    return f'Error output: {said or "none"}\n{report(pid, timeout)}'
+
+
+def report(pid, timeout):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        for path in sorted(REPORTS.glob('Stirro*.ips'), key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
+        found = [path for folder in REPORTS for path in folder.glob('Stirro*.ips')]
+        for path in sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
             try:
                 text = path.read_text(errors='replace')
                 if json.loads(text.split('\n', 1)[1]).get('pid') == pid:
@@ -34,4 +41,5 @@ def crash_report(pid, timeout=20):
             except (OSError, ValueError, IndexError):
                 pass  # still being written
         time.sleep(0.5)
-    return f'No crash report for process {pid} in {REPORTS}'
+    present = [path.name for folder in REPORTS if folder.is_dir() for path in folder.iterdir()]
+    return f'No crash report for process {pid} within {timeout} s; reports there: {present}'
