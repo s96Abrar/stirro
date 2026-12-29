@@ -21,7 +21,7 @@ import tempfile
 import time
 import urllib.parse
 
-CHECKS = 39
+CHECKS = 40
 if len(sys.argv) != 2:
     sys.exit("usage: linux_app_check.py PATH_TO_STIRRO_BINARY")
 STIRRO = pathlib.Path(sys.argv[1]).resolve()
@@ -691,6 +691,41 @@ def main():
         launch_b.wait_runtime(lambda s: s["selected"] == repo or launch_b.control(f"select {repo}"), 10, "the repository is selected again")
         step(39, "an existing branch is opened, new files and commits since the base are shown, and the removal window deletes ignored files it names")
 
+        # 40. A shell that ends with an error is shown as failed; closing a terminal stops its background jobs.
+        before = {p["id"] for p in launch_b.wait_runtime(lambda s: s["selected"] == repo, 10, "the repository is selected")["panes"]}
+
+        def new_terminal():
+            launch_b.keys("ctrl+shift+t")
+            snapshot = launch_b.wait_runtime(lambda s: s["activePane"] not in before and any(p["id"] == s["activePane"] and p["state"] == "Shell" for p in s["panes"]), 20, "a new terminal opens")
+            before.add(snapshot["activePane"])
+            pane = next(p for p in snapshot["panes"] if p["id"] == snapshot["activePane"])
+            tmux_sessions_seen.add(pane["session"])
+            wait_for(lambda: has_session(pane["session"]), 10, "its session runs")
+            return pane
+
+        def close_terminal():
+            tabs = tab_count(launch_b.runtime(), repo)
+            launch_b.keys("ctrl+shift+w")
+            time.sleep(1)
+            launch_b.keys("Tab", "Return", newest=True)
+            launch_b.wait_runtime(lambda s: tab_count(s, repo) == tabs - 1, 15, "the tab closes")
+
+        failing = new_terminal()
+        tmux("send-keys", "-t", f"={failing['session']}:", "exit 3", "Enter")
+        launch_b.wait_runtime(lambda s: any(p["id"] == failing["id"] and p["state"] == "Exited 3" for p in s["panes"]), 10, "the exit code arrives")
+        launch_b.wait_runtime(lambda s: "Failed" in row_for_path(s, repo)["accessible"], 10, "the worktree is shown as failed")
+        expect(not has_session(failing["session"]), "the session ends with its shell")
+        close_terminal()
+        working = new_terminal()
+        background = scenario.root / "background-pid"
+        tmux("send-keys", "-t", f"={working['session']}:", f"sleep 300 & echo $! > '{background}'; sleep 301", "Enter")
+        wait_for(lambda: background.exists() and background.read_text().strip(), 10, "the background job runs")
+        job = int(background.read_text())
+        time.sleep(0.5)
+        close_terminal()
+        wait_for(lambda: not process_alive(job), 5, "closing the terminal stops its background job")
+        step(40, "a shell that exits with an error shows its worktree as failed, and closing a terminal stops its background jobs")
+
         # 33. Settings opens with Ctrl+, and Escape closes it.
         launch_b.keys("ctrl+comma")
         wait_for(lambda: launch_b.named_windows("Settings"), 10, "Settings opens")
@@ -770,7 +805,7 @@ def main():
         # 34. Quit and End Stirro Sessions ends every saved tmux session after confirmation.
         ender = scenario.launch(["--add", str(scenario.repo)])
         global_stops.append(ender)
-        snapshot = ender.wait_runtime(lambda s: s["selected"] and s["panes"] and all(p["state"] != "Starting" for p in s["panes"]), 30, "the repository is back")
+        snapshot = ender.wait_runtime(lambda s: s["selected"] == str(scenario.repo) and s["activePane"] and all(p["state"] != "Starting" for p in s["panes"]), 30, "the repository is back")
         ending = [p["session"] for p in snapshot["panes"] if p["session"]]
         tmux_sessions_seen.update(ending)
         wait_for(lambda: all(has_session(name) for name in ending), 15, "every pane has a tmux session")
@@ -789,6 +824,10 @@ def main():
         wait_for(lambda: len(bad.windows()) >= 2, 10, "the error dialog opens")
         bad.keys("Escape", newest=True)
         wait_for(lambda: len(bad.windows()) == 1, 10, "Escape closes the error dialog")
+        # This launch opened the selected worktree's saved terminal again. Note its session for the cleanup.
+        reopened_panes = bad.wait_runtime(lambda s: s["panes"] and all(p["state"] == "Shell" for p in s["panes"]), 15, "the saved terminal is open")["panes"]
+        tmux_sessions_seen.update(p["session"] for p in reopened_panes)
+        wait_for(lambda: all(has_session(p["session"]) for p in reopened_panes), 10, "the saved terminal runs in tmux")
         step(21, "a bad --add shows an error dialog that Escape closes")
 
         # 35. The user's own order: a worktree and a repository move, Ctrl+1 follows, and a relaunch keeps it.
@@ -876,6 +915,7 @@ def main():
             closed.keys("ctrl+shift+t")
             snapshot = closed.wait_runtime(lambda s: tab_count(s, str(repo)) == 1 and len(open_sessions(s)) == 2, 10, "Ctrl+Shift+T opens a terminal there")
             tmux_sessions_seen.update(open_sessions(snapshot))
+            wait_for(lambda: all(has_session(name) for name in open_sessions(snapshot)), 10, "it runs in tmux, so that the cleanup finds it")
         finally:
             restoring.close()
         step(36, "closed terminals stay closed after a relaunch, and other worktrees start no shell until selected")

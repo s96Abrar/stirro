@@ -2,6 +2,10 @@
 
 Stirro was called Grove up to 0.5.0. The released versions below keep that name.
 
+## Unreleased
+
+- Terminals (macOS and Linux): a persistent terminal whose shell ends with an error is now shown as failed, with its exit code; before, it was shown as completed. This applies to terminals opened from this version on. As in terminals that are not persistent, a shell you leave with `exit` or Ctrl-D passes on the result of its last command.
+
 ## 0.6.0 — 2026-12-26
 
 - New app icon: an S drawn as a Git branch, with an amber commit for the worktree that waits for you. The README has screenshots and a new launch video, both of the real app.

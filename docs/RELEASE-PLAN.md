@@ -2,22 +2,32 @@
 
 This is the plan for what ships next and how. The release *process* (gates, scripts, workflows) is in [RELEASING.md](RELEASING.md). Readiness findings are in [lifecycle status](lifecycle/status.md).
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-28.
 
 ## Where things stand
 
 | Item | State |
 |---|---|
-| Version in `release.json` | `0.6.0`, build `7` (release prep; tagged once merged) |
-| Tags / GitHub releases | **v0.5.0** published on 2026-12-17, **v0.4.0** on 2026-12-05 (the first with Linux packages) and **v0.3.0** on 2026-11-26, all as Grove ([releases](https://github.com/s96Abrar/stirro/releases)). |
-| `CHANGELOG.md` | The former Unreleased section is `0.6.0 — 2026-12-26`. |
+| Version in `release.json` | `0.6.0`, build `7` (published) |
+| Tags / GitHub releases | **v0.6.0** published on 2026-12-26, the first named Stirro. **v0.5.0** on 2026-12-17, **v0.4.0** on 2026-12-05 (the first with Linux packages) and **v0.3.0** on 2026-11-26, all as Grove ([releases](https://github.com/s96Abrar/stirro/releases)). |
+| `CHANGELOG.md` | Changes since v0.6.0 are under Unreleased. |
 | CI on `main` | Quality checks (macOS build, tests, packaging, GUI relaunch, `perf.py` including the 100,000-line Changes case), Linux (x86_64 and arm64: tests, the app checks under Xvfb, Wayland, packages, shared Swift fixtures) plus security checks (OSV vulnerability scan, gitleaks, Dependabot). |
 | Readiness | Two owner decisions remain (S-2, P-4); neither blocks a release. |
 | Distribution | macOS: ad-hoc-signed and not notarized, by accepted policy ([AGENTS.md](../AGENTS.md)). Linux: unsigned tarball and `.deb` with checksums, attached to the same release. |
 
-## Next release: v0.6.0, the first named Stirro
+## Next release: v0.6.1
 
-`release.json` is `0.6.0`, build `7`; `linux/Cargo.toml` is `0.6.0`; the AppStream metadata has a `0.6.0` release; the changelog has a `0.6.0 — 2026-12-26` section. It is a minor version because it has new features and a new name.
+Fixes only, so a patch version. So far: a persistent terminal that ends with an error is shown as failed.
+
+To prepare it, set `0.6.1` and build `8` in `release.json`, `0.6.1` in `linux/Cargo.toml` and its lock, add the AppStream release and date the changelog section. Then follow steps 3–7 of v0.3.0 below, with `v0.6.1`. The tag has to be pushed from a maintainer's own checkout; do not create the release on the website first, because `release.yml` creates it.
+
+Before the tag, try by hand on a Mac what CI cannot see: the upgrade from Grove 0.5.0, wheel and trackpad scrolling, drag to reorder, a notification for a question, and `exit 3` in a terminal, which must show **Failed**.
+
+Tags and releases are immutable. A mistake is fixed with a new patch release, never by moving a tag.
+
+Open observation: on 2026-12-25 the macOS app stopped with a trap (status -5) about a second after one launch in CI, on `afddd8a`. The report was not kept, so the cause is unknown. 558 more launches of the same app code on four runners did not repeat it. The launch checks now print the crash report; read it if a check fails with status -5.
+
+## v0.6.0 (tagged and published 2026-12-26, the first named Stirro)
 
 Scope:
 
@@ -28,38 +38,14 @@ Scope:
 5. Worktrees: removal with ignored files, opening existing branches, `.worktreeinclude`, and fewer Git checks for quiet worktrees (#47).
 6. The redesigned file browser, icons in the header, and dragging repositories and worktrees into your own order (#41, #42, #45).
 
-### v0.6.0 release criteria
-
-The v0.3.0 criteria below, plus:
-
-- [ ] Quality checks, Linux and Security checks green on the release-prep merge on `main`.
-- [ ] Upgrade on a Mac that has Grove 0.5.0: quit Grove, open Stirro, and find the repositories, tabs, settings and running terminals there.
-- [ ] Upgrade on Linux: the `stirro` `.deb` replaces the `grove` package, with the same result.
-- [ ] Manual macOS smoke test on a real display: wheel and trackpad scrolling in a terminal, drag to reorder, a notification for a question, the header icons and their tooltips.
-
-Open observation: on 2026-12-25 the macOS app stopped with a trap (status -5) about a second after one launch in CI, on `afddd8a`. The report was not kept, so the cause is unknown. 558 more launches of the same app code on four runners did not repeat it. The launch checks now print the crash report; read it if a check fails with status -5.
-
-### v0.6.0 known limitations (for the release notes)
+### v0.6.0 known limitations
 
 The v0.3.0 and v0.4.0 lists below, plus:
 
 - Quit Grove before you open Stirro; both use the same terminals. macOS asks again for permission to send notifications.
-- When a persistent terminal ends with an error, Stirro shows it as completed, not failed: tmux does not pass the exit code on. **Failed** still appears for terminals that cannot start and for terminals that are not persistent.
+- When a persistent terminal ends with an error, it is shown as completed, not failed: tmux does not pass the exit code on. Fixed after v0.6.0.
 - The Linux app has been checked under Xvfb and headless Wayland, not yet with a screen reader or on a HiDPI display.
 - On macOS, after you expand a large file yourself, a jump from the file list to a file after it can land short. Linux scrolls the header to the top.
-
-### v0.6.0 steps
-
-Steps 3–7 of v0.3.0 below, with `v0.6.0`:
-
-```sh
-git tag -a v0.6.0 -m "Stirro 0.6.0"
-git push origin v0.6.0
-```
-
-`release.yml` then publishes the macOS ZIP, `SHA256SUMS` and `release-manifest.json`, and afterwards the `linux-release` job attaches `stirro-0.6.0-linux-x86_64.tar.gz`, `stirro-0.6.0-linux-aarch64.tar.gz`, `stirro_0.6.0_amd64.deb`, `stirro_0.6.0_arm64.deb`, `SHA256SUMS-linux-*` and `linux-manifest-*.json`. To verify them: `sha256sum -c SHA256SUMS-linux-x86_64`, check that the manifest says `"signed": false` and `"kind": "tagged"`, and install the `.deb` once. Add the distribution notes (ad-hoc-signed and not notarized on macOS, unsigned on Linux) and the known limitations to the generated release notes.
-
-Tags and releases are immutable. A mistake is fixed with a new patch release (`v0.6.1`), never by moving a tag.
 
 ## v0.5.0 (tagged and published 2026-12-17, as Grove)
 
@@ -155,12 +141,11 @@ Tags and releases are immutable. A mistake is fixed with a new patch release (`v
 
 ## Candidates for the following release
 
-Not committed; pick from these after v0.6.0 ships.
+Not committed; pick from these for the version after v0.6.1.
 
 - **Owner decisions:**
   - S-2: whether background `git status` may run programs a repository configures.
   - P-4: whether workspace data stays in system backups.
-- The exit code of a persistent terminal, so one that ends with an error shows as failed.
 - A shared fixture for the large-file threshold (1,000 changed lines), and the macOS jump past an expanded large file.
 - Stream `git worktree add` output into a tab (cancellable fetch and Setup scripts shipped in v0.4).
 - Agent presence through hooks (OSC 3008), beyond today's on-screen prompt matching.
