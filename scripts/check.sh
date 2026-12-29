@@ -30,4 +30,8 @@ python3 Checks/stirro_cli_check.py
 if [ "${STIRRO_SKIP_BUILD:-0}" != "1" ]; then bash scripts/build-app.sh; fi
 python3 scripts/verify_app.py
 python3 Checks/install_check.py
-if [ "${STIRRO_RUN_GUI_CHECKS:-0}" = "1" ]; then python3 Checks/app_relaunch_check.py; fi
+if [ "${STIRRO_RUN_GUI_CHECKS:-0}" = "1" ]; then
+  python3 Checks/app_relaunch_check.py
+  swiftc Checks/WheelProbe.swift -o build/checks/wheel-probe
+  python3 Checks/wheel_check.py
+fi

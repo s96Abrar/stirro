@@ -17,11 +17,11 @@ Last updated: 2026-12-28.
 
 ## Next release: v0.6.1
 
-Fixes only, so a patch version. So far: a persistent terminal that ends with an error is shown as failed.
+Fixes only, so a patch version. So far: the wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs, and a persistent terminal that ends with an error is shown as failed.
 
 To prepare it, set `0.6.1` and build `8` in `release.json`, `0.6.1` in `linux/Cargo.toml` and its lock, add the AppStream release and date the changelog section. Then follow steps 3–7 of v0.3.0 below, with `v0.6.1`. The tag has to be pushed from a maintainer's own checkout; do not create the release on the website first, because `release.yml` creates it.
 
-Before the tag, try by hand on a Mac what CI cannot see: the upgrade from Grove 0.5.0, wheel and trackpad scrolling, drag to reorder, a notification for a question, and `exit 3` in a terminal, which must show **Failed**.
+Before the tag, try by hand on a Mac what CI cannot see: the upgrade from Grove 0.5.0, drag to reorder, a notification for a question, and `exit 3` in a terminal, which must show **Failed**.
 
 Tags and releases are immutable. A mistake is fixed with a new patch release, never by moving a tag.
 
@@ -44,6 +44,7 @@ The v0.3.0 and v0.4.0 lists below, plus:
 
 - Quit Grove before you open Stirro; both use the same terminals. macOS asks again for permission to send notifications.
 - When a persistent terminal ends with an error, it is shown as completed, not failed: tmux does not pass the exit code on. Fixed after v0.6.0.
+- With tmux 3.8, the wheel and trackpad do not scroll persistent terminals: it turns its mouse option on by default. Found by the owner on 2026-12-29; `Checks/wheel_check.py` now sends real wheel events to the macOS app. Fixed after v0.6.0. Until then, `tmux -L stirro set -g mouse off` helps until the tmux server ends.
 - The Linux app has been checked under Xvfb and headless Wayland, not yet with a screen reader or on a HiDPI display.
 - On macOS, after you expand a large file yourself, a jump from the file list to a file after it can land short. Linux scrolls the header to the top.
 
