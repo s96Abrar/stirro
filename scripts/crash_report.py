@@ -19,6 +19,7 @@ def summarize(text):
         image = images[index].get('name', '?') if 0 <= index < len(images) else '?'
         source = f" ({frame['sourceFile']}:{frame.get('sourceLine', '?')})" if 'sourceFile' in frame else ''
         lines.append(f"  {image}  {frame.get('symbol', hex(frame.get('imageOffset', 0)))} + {frame.get('symbolLocation', 0)}{source}")
+    if thread.get('recursionInfoArray'): lines.append(f"  Frames left out by macOS: {thread['recursionInfoArray']}")
     return '\n'.join(lines)
 
 
