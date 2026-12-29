@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import pty
+import re
 import select
 import shlex
 import shutil
@@ -103,10 +104,13 @@ try:
         return tmux_run('display-message', '-p', '-t', '=' + session + ':', '#{' + variable + '}').stdout.strip()
     def probe_run(*args):
         subprocess.run([str(probe), *args], check=True, env=env); pump(.3)
-    # A server from an older Stirro has none of these keys; attaching reads the configuration again.
+    # A server from an older Stirro has none of these keys; attaching reads the configuration again. It has tmux's
+    # own mouse default too, which is on since 3.8: tmux then takes the wheel, and the app never scrolls.
     tmux_run('unbind-key', '-a', '-T', 'copy-mode'); tmux_run('unbind-key', '-n', 'S-PPage')
+    tmux_run('set-option', '-g', 'mouse', 'on')
     assert tmux_run('detach-client', '-s', '=' + session).returncode == 0
-    disconnect(); attach(session); pump(1)
+    disconnect(); attach(session)
+    assert not re.search(rb'\x1b\[\?(1000|1002|1003)h', pump(1)), 'tmux takes the mouse from the app'
     send('clear; seq 1 300')
     probe_run('scroll', session, '3'); probe_run('scroll', session, '3'); probe_run('scroll', session, '-2')
     assert pane('scroll_position') == '4', 'The wheel does not scroll the history'

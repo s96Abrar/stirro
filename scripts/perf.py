@@ -119,12 +119,12 @@ def one_run(app, tmux, settle, sample, timeout, diff_lines=0):
     env['STIRRO_VERIFY_PATH'] = str(workspace)
     marker = workspace / 'shell-pid'
     process = subprocess.Popen([str(app / 'Contents' / 'MacOS' / 'Stirro')], env=env,
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                               stdout=subprocess.DEVNULL, stderr=open(workspace / 'stderr.log', 'w'))
     started = time.monotonic()
     try:
         while not marker.exists():
             if process.poll() is not None:
-                raise RuntimeError(f'Stirro exited during launch (status {process.returncode})\n{crash_report(process.pid)}')
+                raise RuntimeError(f'Stirro exited during launch (status {process.returncode})\n{crash_report(process.pid, workspace / "stderr.log")}')
             if time.monotonic() - started > timeout:
                 raise RuntimeError(f'No interactive terminal within {timeout:.0f} s')
             time.sleep(0.01)
@@ -163,7 +163,7 @@ def large_diff(process, workspace, timeout):
     (workspace / 'stirro-control').write_text('show-changes\n')
     while not ready.exists():
         if process.poll() is not None:
-            raise RuntimeError(f'Stirro exited while opening the Changes view (status {process.returncode})\n{crash_report(process.pid)}')
+            raise RuntimeError(f'Stirro exited while opening the Changes view (status {process.returncode})\n{crash_report(process.pid, workspace / "stderr.log")}')
         if time.monotonic() - started > timeout:
             raise RuntimeError(f'The Changes view did not get the diff within {timeout:.0f} s')
         time.sleep(0.01)

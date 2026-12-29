@@ -129,14 +129,17 @@ enum PersistentTerminal {
             throw WorkspaceStateError(message: "tmux is unavailable; restore it before ending persistent sessions.")
         }
     }
-    private static func run(_ executable: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
-        let process = Process(), pipe = Pipe()
+    /// Runs on the main thread too, while SwiftUI builds a terminal. `waitUntilExit` would handle window events
+    /// there while it waits, so SwiftUI could build a terminal again inside `oldPanes`, which stops the app.
+    static func run(_ executable: String, _ arguments: [String]) throws -> (status: Int32, output: String) {
+        let process = Process(), pipe = Pipe(), exited = DispatchSemaphore(value: 0)
         process.executableURL = URL(fileURLWithPath: executable); process.arguments = arguments
         process.environment = environment(ProcessInfo.processInfo.environment)
         process.standardInput = FileHandle.nullDevice; process.standardOutput = pipe; process.standardError = pipe
+        process.terminationHandler = { _ in exited.signal() }
         try process.run()
         let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        process.waitUntilExit()
+        exited.wait()
         return (process.terminationStatus, output)
     }
 }

@@ -14,6 +14,7 @@ from crash_report import crash_report
 app = pathlib.Path(__file__).resolve().parents[1] / 'dist' / 'Stirro.app'
 root = pathlib.Path(tempfile.mkdtemp(prefix='stirro-app-relaunch-'))
 env = dict(os.environ, STIRRO_VERIFY_PATH=str(root))
+errors = root / 'stderr.log'
 tmux = shutil.which('tmux') or next((p for p in ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux'] if os.access(p, os.X_OK)), None)
 assert tmux, 'Install tmux with brew install tmux'
 env = {k: v for k, v in env.items() if k not in ['STY', 'TMUX', 'TMUX_PANE', 'TMUX_TMPDIR']}
@@ -24,13 +25,13 @@ def wait_for(path, predicate=lambda p: p.exists()):
     end = time.monotonic() + 20
     while time.monotonic() < end:
         if process.poll() is not None:
-            raise AssertionError(f'Stirro exited before verification: {process.returncode}\n{crash_report(process.pid)}')
+            raise AssertionError(f'Stirro exited before verification: {process.returncode}\n{crash_report(process.pid, errors)}')
         if predicate(path): return
         time.sleep(.1)
     raise AssertionError('Timed out waiting for ' + str(path))
 
 try:
-    process = subprocess.Popen([str(app / 'Contents' / 'MacOS' / 'Stirro')], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([str(app / 'Contents' / 'MacOS' / 'Stirro')], env=env, stdout=subprocess.DEVNULL, stderr=open(errors, 'w'))
     wait_for(root / 'shell-pid')
     wait_for(root / 'stirro-runtime.json')
     first_app = process.pid
@@ -40,10 +41,10 @@ try:
     process.terminate()
     process.wait(timeout=10)
     os.kill(first_shell, 0)
-    process = subprocess.Popen([str(app / 'Contents' / 'MacOS' / 'Stirro')], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([str(app / 'Contents' / 'MacOS' / 'Stirro')], env=env, stdout=subprocess.DEVNULL, stderr=open(errors, 'w'))
     wait_for(root / 'stirro-runtime.json', lambda p: p.exists() and json.loads(p.read_text())['pid'] == process.pid)
     time.sleep(2)
-    assert process.poll() is None, f'Relaunched app exited: {process.returncode}\n{crash_report(process.pid)}'
+    assert process.poll() is None, f'Relaunched app exited: {process.returncode}\n{crash_report(process.pid, errors)}'
     assert int((root / 'shell-pid').read_text()) == first_shell, 'Relaunch started a different shell'
     assert (root / 'shell-pid').stat().st_mtime_ns == marker_time, 'Startup command reran'
     os.kill(first_shell, 0)
