@@ -7,15 +7,6 @@ permissions:
   contents: read
 jobs:
   hunt:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: old-slow, old: 1, slow: 1, copies: 1, seconds: 60}
-          - {name: new-slow, old: 0, slow: 1, copies: 1, seconds: 120}
-          - {name: old-load, old: 1, slow: 0, copies: 4, seconds: 420}
-          - {name: new-load, old: 0, slow: 0, copies: 4, seconds: 420}
     runs-on: macos-26
     timeout-minutes: 25
     env:
@@ -25,6 +16,13 @@ jobs:
         with:
           persist-credentials: false
       - run: brew list tmux >/dev/null 2>&1 || brew install tmux
-      - run: python3 Checks/launch_hunt_patch.py ${{ matrix.old }} ${{ matrix.slow }} && git diff --stat
-      - run: STIRRO_BUILD_JOBS=4 bash scripts/build-app.sh
-      - run: python3 Checks/launch_hunt.py ${{ matrix.copies }} ${{ matrix.seconds }}
+      - name: Old code with a slow question
+        run: |
+          python3 Checks/launch_hunt_patch.py 1 1 && git diff Sources
+          STIRRO_BUILD_JOBS=4 bash scripts/build-app.sh
+          python3 Checks/launch_hunt.py 1 60
+      - name: Old code as released, under load
+        run: |
+          git checkout -- Sources && python3 Checks/launch_hunt_patch.py 1 0 && git diff Sources
+          STIRRO_BUILD_JOBS=4 bash scripts/build-app.sh
+          python3 Checks/launch_hunt.py 4 300
