@@ -5,6 +5,7 @@ Stirro was called Grove up to 0.5.0. The released versions below keep that name.
 ## 0.6.1 — 2026-12-30
 
 - Terminals (macOS and Linux): the mouse wheel and trackpad scroll persistent terminals with tmux 3.8 too. That version turns its own mouse support on by default, which kept the wheel from Stirro and changed how text is selected. Quit and reopen Stirro to apply it to terminals that are already running; they keep running.
+- macOS: selecting text in a terminal copies it again. With tmux 3.8, version 0.5.0 did this through tmux; 0.6.0 stopped it, and Command-C copied nothing either. Both work now, with every tmux version and in terminals without tmux. Turn it off with **Copy text when you select it in a terminal** in Settings.
 - macOS: fixes the likely cause of a rare crash right after launch, new in 0.6.0. While Stirro checked whether Grove left terminals running, the window kept updating and could start that check a second time.
 - Terminals (macOS and Linux): a persistent terminal whose shell ends with an error is now shown as failed, with its exit code; before, it was shown as completed. This applies to terminals opened from this version on. As in terminals that are not persistent, a shell you leave with `exit` or Ctrl-D passes on the result of its last command.
 

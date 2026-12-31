@@ -22,14 +22,16 @@ Last updated: 2026-12-30.
 Scope:
 
 1. The wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs (#52).
-2. The likely cause of a rare macOS crash right after launch is fixed (#52); see the open observation below.
-3. A persistent terminal that ends with an error is shown as failed (#51).
+2. Selecting text copies it again on macOS, with a setting to turn it off (#53).
+3. The likely cause of a rare macOS crash right after launch is fixed (#52); see the open observation below.
+4. A persistent terminal that ends with an error is shown as failed (#51).
 
 ### v0.6.1 release criteria
 
 The v0.3.0 criteria below, plus what CI cannot see, by hand on a Mac:
 
 - [ ] Wheel and trackpad scrolling in a terminal that was already running in 0.6.0.
+- [ ] Dragging over text there copies it, and so does Command-C with the setting off.
 - [ ] `exit 3` in a new terminal shows **Failed**.
 - [ ] Upgrade from Grove 0.5.0, drag to reorder, and a notification for a question.
 
@@ -66,6 +68,7 @@ The v0.3.0 and v0.4.0 lists below, plus:
 - Quit Grove before you open Stirro; both use the same terminals. macOS asks again for permission to send notifications.
 - When a persistent terminal ends with an error, it is shown as completed, not failed: tmux does not pass the exit code on. Fixed in v0.6.1.
 - With tmux 3.8, the wheel and trackpad do not scroll persistent terminals: it turns its mouse option on by default. Found by the owner on 2026-12-29; `Checks/wheel_check.py` now sends real wheel events to the macOS app. Fixed in v0.6.1. Until then, `tmux -L stirro set -g mouse off` helps until the tmux server ends.
+- With tmux 3.8 on macOS, selecting text does not copy it, and Command-C copies nothing. Found by the owner on 2026-12-31. Fixed in v0.6.1.
 - The Linux app has been checked under Xvfb and headless Wayland, not yet with a screen reader or on a HiDPI display.
 - On macOS, after you expand a large file yourself, a jump from the file list to a file after it can land short. Linux scrolls the header to the top.
 

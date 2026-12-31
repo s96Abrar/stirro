@@ -1,5 +1,6 @@
-// WheelProbe PID line|pixel DELTA COUNT: sends real wheel (line) or trackpad (pixel) events to the middle of the
-// terminal in the app's window. Exits with 3 if macOS does not let this process send events.
+// WheelProbe PID line|pixel|drag DELTA COUNT: sends real wheel (line) or trackpad (pixel) events to the middle of the
+// terminal in the app's window, or drags COUNT steps of DELTA points to the right there (a click if DELTA is 0).
+// Exits with 3 if macOS does not let this process send events.
 import AppKit
 
 let arguments = CommandLine.arguments
@@ -17,6 +18,19 @@ let point = CGPoint(x: frame.midX + frame.width * 0.2, y: frame.midY + 40)
 let source = CGEventSource(stateID: .hidSystemState)
 CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
 usleep(200_000)
+if arguments[2] == "drag" {
+    var at = point
+    func send(_ type: CGEventType) {
+        let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: at, mouseButton: .left)
+        event?.setIntegerValueField(.mouseEventClickState, value: 1)
+        event?.post(tap: .cghidEventTap)
+        usleep(30_000)
+    }
+    send(.leftMouseDown)
+    for _ in 0..<(delta == 0 ? 0 : count) { at.x += CGFloat(delta); send(.leftMouseDragged) }
+    send(.leftMouseUp)
+    exit(0)
+}
 for step in 0..<count {
     guard let event = CGEvent(scrollWheelEvent2Source: source, units: pixels ? .pixel : .line, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0) else { exit(5) }
     event.location = point
