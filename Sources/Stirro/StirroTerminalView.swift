@@ -9,6 +9,8 @@ import SwiftTerm
 ///
 /// In a persistent terminal the history is in tmux, not in SwiftTerm, so the
 /// mouse wheel is passed on to tmux.
+///
+/// Selecting text with the mouse copies it, unless that is turned off in Settings.
 final class StirroTerminalView: LocalProcessTerminalView {
     /// Read from SwiftTerm's parser thread, written on the main actor.
     private final class Flag: @unchecked Sendable {
@@ -96,6 +98,31 @@ final class StirroTerminalView: LocalProcessTerminalView {
         }
     }
     private func pasteNow() { super.paste(self) }
+
+    // MARK: Copying on selection
+
+    static let copyOnSelectionKey = "copyOnSelection"
+    /// Where selected text goes; checks use their own.
+    var selectionPasteboard = NSPasteboard.general
+    /// The selection changed since the mouse button went down. Without it, a click that goes to a program would
+    /// copy an older selection again.
+    private let selectionChangedInPress = Flag()
+
+    nonisolated override func selectionChanged(source: Terminal) {
+        selectionChangedInPress.value = true
+        super.selectionChanged(source: source)
+    }
+    override func mouseDown(with event: NSEvent) {
+        selectionChangedInPress.value = false
+        super.mouseDown(with: event)
+    }
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        guard selectionChangedInPress.value, UserDefaults.standard.object(forKey: Self.copyOnSelectionKey) as? Bool ?? true,
+              let text = getSelection(), !text.allSatisfy(\.isWhitespace) else { return }
+        selectionPasteboard.clearContents()
+        selectionPasteboard.setString(text, forType: .string)
+    }
 
     nonisolated override func cursorStyleChanged(source: Terminal, newStyle: CursorStyle) {
         super.cursorStyleChanged(source: source, newStyle: steady.value ? Self.steadyStyle(newStyle) : newStyle)

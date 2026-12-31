@@ -22,6 +22,7 @@ struct SettingsView: View {
                     ForEach(Self.fonts, id: \.self) { name in Text(NSFont(name: name, size: 13)?.displayName ?? name).tag(name) }
                 }
                 Slider(value: $model.fontSize, in: 10...24, step: 1) { Text("Terminal font: \(Int(model.fontSize)) pt") }
+                Toggle("Copy text when you select it in a terminal", isOn: $model.copyOnSelection)
                 Toggle("Keep terminal sessions alive with tmux", isOn: $model.persistent)
                 Text("New terminals use Stirro’s own tmux server. Quit detaches; reopening restores sessions. Existing screen sessions stay attached until closed.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if PersistentTerminal.tmux == nil {

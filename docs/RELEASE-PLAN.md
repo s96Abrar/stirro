@@ -2,28 +2,51 @@
 
 This is the plan for what ships next and how. The release *process* (gates, scripts, workflows) is in [RELEASING.md](RELEASING.md). Readiness findings are in [lifecycle status](lifecycle/status.md).
 
-Last updated: 2026-12-28.
+Last updated: 2026-12-30.
 
 ## Where things stand
 
 | Item | State |
 |---|---|
-| Version in `release.json` | `0.6.0`, build `7` (published) |
+| Version in `release.json` | `0.6.1`, build `8` (release prep; tagged once merged) |
 | Tags / GitHub releases | **v0.6.0** published on 2026-12-26, the first named Stirro. **v0.5.0** on 2026-12-17, **v0.4.0** on 2026-12-05 (the first with Linux packages) and **v0.3.0** on 2026-11-26, all as Grove ([releases](https://github.com/s96Abrar/stirro/releases)). |
-| `CHANGELOG.md` | Changes since v0.6.0 are under Unreleased. |
+| `CHANGELOG.md` | The former Unreleased section is `0.6.1 — 2026-12-30`. |
 | CI on `main` | Quality checks (macOS build, tests, packaging, GUI relaunch, `perf.py` including the 100,000-line Changes case), Linux (x86_64 and arm64: tests, the app checks under Xvfb, Wayland, packages, shared Swift fixtures) plus security checks (OSV vulnerability scan, gitleaks, Dependabot). |
 | Readiness | Two owner decisions remain (S-2, P-4); neither blocks a release. |
 | Distribution | macOS: ad-hoc-signed and not notarized, by accepted policy ([AGENTS.md](../AGENTS.md)). Linux: unsigned tarball and `.deb` with checksums, attached to the same release. |
 
 ## Next release: v0.6.1
 
-Fixes only, so a patch version. So far: the wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs; a persistent terminal that ends with an error is shown as failed; and the likely cause of a rare macOS crash right after launch is fixed.
+`release.json` is `0.6.1`, build `8`; `linux/Cargo.toml` is `0.6.1`; the AppStream metadata has a `0.6.1` release; the changelog has a `0.6.1 — 2026-12-30` section. It is a patch version because it has fixes only.
 
-To prepare it, set `0.6.1` and build `8` in `release.json`, `0.6.1` in `linux/Cargo.toml` and its lock, add the AppStream release and date the changelog section. Then follow steps 3–7 of v0.3.0 below, with `v0.6.1`. The tag has to be pushed from a maintainer's own checkout; do not create the release on the website first, because `release.yml` creates it.
+Scope:
 
-Before the tag, try by hand on a Mac what CI cannot see: the upgrade from Grove 0.5.0, drag to reorder, a notification for a question, and `exit 3` in a terminal, which must show **Failed**.
+1. The wheel and trackpad scroll persistent terminals with tmux 3.8, which Homebrew installs (#52).
+2. Selecting text copies it again on macOS, with a setting to turn it off (#53).
+3. The likely cause of a rare macOS crash right after launch is fixed (#52); see the open observation below.
+4. A persistent terminal that ends with an error is shown as failed (#51).
 
-Tags and releases are immutable. A mistake is fixed with a new patch release, never by moving a tag.
+### v0.6.1 release criteria
+
+The v0.3.0 criteria below, plus what CI cannot see, by hand on a Mac:
+
+- [ ] Wheel and trackpad scrolling in a terminal that was already running in 0.6.0.
+- [ ] Dragging over text there copies it, and so does Command-C with the setting off.
+- [ ] `exit 3` in a new terminal shows **Failed**.
+- [ ] Upgrade from Grove 0.5.0, drag to reorder, and a notification for a question.
+
+### v0.6.1 steps
+
+Steps 3–7 of v0.3.0 below, with `v0.6.1`:
+
+```sh
+git tag -a v0.6.1 -m "Stirro 0.6.1"
+git push origin v0.6.1
+```
+
+The tag has to be pushed from a maintainer's own checkout. Do not create the release on the website first, because `release.yml` creates it.
+
+Tags and releases are immutable. A mistake is fixed with a new patch release (`v0.6.2`), never by moving a tag.
 
 Open observation: the macOS app stopped with a trap (status -5) right after a launch in CI three times, once on 2026-12-25 on `afddd8a` and twice on 2026-12-29 in #52. The third report names the place: `PersistentTerminal.oldPanes` was entered again on the main thread before it had finished. It waited with `waitUntilExit`, which handles window events. #52 changes that wait. The crash was not reproduced on demand, so the evidence is indirect: the old wait made SwiftUI report a cycle in 148 of 490 launches, the new one in none of 782, and neither crashed. The launch checks print the app's error output and the crash report; read them if a check fails with status -5 again.
 
@@ -43,8 +66,9 @@ Scope:
 The v0.3.0 and v0.4.0 lists below, plus:
 
 - Quit Grove before you open Stirro; both use the same terminals. macOS asks again for permission to send notifications.
-- When a persistent terminal ends with an error, it is shown as completed, not failed: tmux does not pass the exit code on. Fixed after v0.6.0.
-- With tmux 3.8, the wheel and trackpad do not scroll persistent terminals: it turns its mouse option on by default. Found by the owner on 2026-12-29; `Checks/wheel_check.py` now sends real wheel events to the macOS app. Fixed after v0.6.0. Until then, `tmux -L stirro set -g mouse off` helps until the tmux server ends.
+- When a persistent terminal ends with an error, it is shown as completed, not failed: tmux does not pass the exit code on. Fixed in v0.6.1.
+- With tmux 3.8, the wheel and trackpad do not scroll persistent terminals: it turns its mouse option on by default. Found by the owner on 2026-12-29; `Checks/wheel_check.py` now sends real wheel events to the macOS app. Fixed in v0.6.1. Until then, `tmux -L stirro set -g mouse off` helps until the tmux server ends.
+- With tmux 3.8 on macOS, selecting text does not copy it, and Command-C copies nothing. Found by the owner on 2026-12-31. Fixed in v0.6.1.
 - The Linux app has been checked under Xvfb and headless Wayland, not yet with a screen reader or on a HiDPI display.
 - On macOS, after you expand a large file yourself, a jump from the file list to a file after it can land short. Linux scrolls the header to the top.
 

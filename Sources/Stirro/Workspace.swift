@@ -36,6 +36,8 @@ import AppKit
     @AppStorage("fontSize") var fontSize = 13.0
     @AppStorage("fontName") var fontName = ""
     @AppStorage("persistentTerminals") var persistent = true
+    /// Read by `StirroTerminalView` when a selection ends.
+    @AppStorage(StirroTerminalView.copyOnSelectionKey) var copyOnSelection = true
     @AppStorage("appearance") var appearance = "dark"
     @AppStorage("githubEnabled") var githubEnabled = false
     /// Opt-in: periodic `gh pr view` per worktree for the sidebar badge.

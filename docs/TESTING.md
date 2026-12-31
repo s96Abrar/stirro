@@ -66,7 +66,7 @@ A release may claim only the feature rows whose implementation and acceptance ev
 
 Run make check: actual Git fixtures now include ignored-file protection; StateCheck.swift exercises valid/legacy state, dangling layouts, malformed metadata and backup recovery in an isolated preference suite. release_policy_check.py uses a real temporary Git repository to reject mismatched tags and dirty checkouts, and prove tagged preflight passes without Apple credentials. The GUI harness remains confined to a temporary workspace and verifies same-PID reattachment. scripts/verify_app.py checks version, icon/notices, architecture manifest, hardened ad-hoc signature and tagged-release architecture/clean-source requirements. release.py additionally round-trips the final ZIP. CI runs on a native Apple Silicon runner. The Intel slice is compiled and inspected for tagged releases but not executed in CI.
 
-`Checks/wheel_check.py` is part of `make check` on macOS: it sends real mouse wheel and trackpad events to the packaged app, so the pointer moves while it runs. Without permission to send events it is skipped locally and fails in CI.
+`Checks/wheel_check.py` is part of `make check` on macOS: it sends real mouse wheel, trackpad and drag events to the packaged app, so the pointer moves while it runs. It also checks that a selection is copied, and puts the text that was on the clipboard back afterwards. Without permission to send events it is skipped locally and fails in CI.
 
 ## Named scripts
 
